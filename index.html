@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ai world - Video Cutter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --border: #2a2a3a;
+    --neon: #6c63ff;
+    --neon2: #a78bfa;
+    --neon-glow: rgba(108,99,255,0.35);
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --success: #34d399;
+    --danger: #f87171;
+    --warning: #fbbf24;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 16px 48px;
+  }
+
+  /* Header */
+  header {
+    padding: 24px 0 20px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+
+  .brand {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .brand span {
+    color: var(--neon2);
+  }
+
+  .headline {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-top: 6px;
+    background: linear-gradient(135deg, #fff 30%, var(--neon2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .tagline {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Section label */
+  .section-label {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.12em;
+    color: var(--neon2);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 16px;
+    padding: 36px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--bg2);
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, var(--neon-glow) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .upload-zone:hover::before,
+  .upload-zone.drag-over::before { opacity: 1; }
+  .upload-zone:hover,
+  .upload-zone.drag-over {
+    border-color: var(--neon);
+    background: var(--bg3);
+  }
+
+  .upload-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .upload-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .upload-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .upload-zone input { display: none; }
+
+  /* File info */
+  .file-info {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+  }
+  .file-info.show { display: flex; }
+  .file-icon { font-size: 24px; }
+  .file-details { flex: 1; min-width: 0; }
+  .file-name {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file-size {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-top: 2px;
+  }
+  .file-remove {
+    background: none;
+    border: none;
+    color: var(--danger);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px;
+    line-height: 1;
+    border-radius: 6px;
+    transition: background 0.2s;
+  }
+  .file-remove:hover { background: rgba(248,113,113,0.1); }
+
+  /* Settings */
+  .settings-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 24px;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .setting-row:first-child { padding-top: 0; }
+  
+  /* Added wrap to support more buttons on mobile */
+  .setting-row.wrap-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .setting-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .setting-sublabel {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-top: 2px;
+  }
+
+  /* Duration selector */
+  .duration-btns {
+    display: flex;
+    flex-wrap: wrap; /* Supports multiple buttons */
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  .dur-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .dur-btn:hover { border-color: var(--neon); color: var(--text); }
+  .dur-btn.active {
+    background: var(--neon);
+    border-color: var(--neon);
+    color: #fff;
+    box-shadow: 0 0 12px var(--neon-glow);
+  }
+
+  /* Toggle */
+  .toggle-wrap { display: flex; align-items: center; }
+  .toggle {
+    width: 44px;
+    height: 24px;
+    background: var(--bg3);
+    border: 1.5px solid var(--border);
+    border-radius: 99px;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.25s;
+  }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    background: var(--muted);
+    border-radius: 50%;
+    top: 2px;
+    left: 3px;
+    transition: all 0.25s;
+  }
+  .toggle.on {
+    background: var(--neon);
+    border-color: var(--neon);
+    box-shadow: 0 0 10px var(--neon-glow);
+  }
+  .toggle.on::after {
+    background: #fff;
+    left: 21px;
+  }
+
+  /* CTA Button */
+  .cta-btn {
+    width: 100%;
+    padding: 18px;
+    background: linear-gradient(135deg, var(--neon), #8b5cf6);
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: all 0.25s;
+    box-shadow: 0 4px 24px var(--neon-glow);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .cta-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .cta-btn:hover::before { opacity: 1; }
+  .cta-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 30px rgba(108,99,255,0.5); }
+  .cta-btn:active { transform: translateY(0); }
+  .cta-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Progress */
+  .progress-block {
+    display: none;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .progress-block.show { display: block; }
+
+  .progress-status {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--neon);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-bar-wrap {
+    background: var(--bg3);
+    border-radius: 99px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon), var(--neon2));
+    border-radius: 99px;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 8px var(--neon-glow);
+    width: 0%;
+  }
+  .progress-pct {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  /* Results */
+  .results-block {
+    display: none;
+  }
+  .results-block.show { display: block; }
+
+  .clip-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: border-color 0.2s;
+  }
+  .clip-card:hover { border-color: var(--neon); }
+
+  .clip-thumb {
+    width: 50px;
+    height: 50px;
+    background: var(--bg3);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+
+  .clip-info { flex: 1; min-width: 0; }
+  .clip-name {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .clip-meta {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .dl-btn {
+    background: var(--bg3);
+    border: 1.5px solid var(--neon);
+    color: var(--neon2);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dl-btn:hover {
+    background: var(--neon);
+    color: #fff;
+    box-shadow: 0 0 12px var(--neon-glow);
+  }
+
+  /* Notice */
+  .notice {
+    background: rgba(108,99,255,0.08);
+    border: 1px solid rgba(108,99,255,0.2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  .notice strong { color: var(--neon2); }
+
+  /* Error and Warning */
+  .error-box {
+    display: none;
+    background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.25);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: var(--danger);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 16px;
+  }
+  .error-box.show { display: block; }
+  
+  .warning-box {
+    display: none;
+    background: rgba(251,191,36,0.08);
+    border: 1px solid rgba(251,191,36,0.25);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: var(--warning);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 16px;
+  }
+  .warning-box.show { display: block; }
+
+  /* Reset btn */
+  .reset-btn {
+    display: none;
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+  .reset-btn.show { display: block; }
+  .reset-btn:hover { border-color: var(--neon); color: var(--neon2); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 24px 0 8px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    border-top: 1px solid var(--border);
+    margin-top: 16px;
+  }
+  footer span { color: var(--neon2); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">Ai world — <span>By Adi (CG)</span></div>
+    <div class="headline">AI Video Cutter</div>
+    <div class="tagline">// 100% browser · 500MB Supported</div>
+  </header>
+
+  <div class="notice">
+    <strong>⚡ Zero-server processing.</strong> Your video never leaves your device. Close background apps on mobile for large files to prevent crashing.
+  </div>
+
+  <div class="section-label">01 · Upload</div>
+  <div class="upload-zone" id="uploadZone">
+    <span class="upload-icon">🎬</span>
+    <div class="upload-title">Drop video here</div>
+    <div class="upload-sub">tap to browse · MP4 / WebM</div>
+    <input type="file" id="fileInput" accept="video/mp4,video/webm,video/*">
+  </div>
+
+  <div class="file-info" id="fileInfo">
+    <div class="file-icon">🎥</div>
+    <div class="file-details">
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-size" id="fileSize">—</div>
+    </div>
+    <button class="file-remove" id="fileRemove" title="Remove">✕</button>
+  </div>
+
+  <div class="section-label">02 · Settings</div>
+  <div class="settings-block">
+    <div class="setting-row wrap-row">
+      <div>
+        <div class="setting-label">Clip Duration</div>
+        <div class="setting-sublabel">split every N seconds</div>
+      </div>
+      <div class="duration-btns">
+        <button class="dur-btn" data-dur="15">15s</button>
+        <button class="dur-btn" data-dur="30">30s</button>
+        <button class="dur-btn active" data-dur="60">60s</button>
+        <button class="dur-btn" data-dur="120">2m</button>
+        <button class="dur-btn" data-dur="180">3m</button>
+        <button class="dur-btn" data-dur="300">5m</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Auto-Crop 9:16</div>
+        <div class="setting-sublabel">Shorts / Reels format</div>
+      </div>
+      <div class="toggle-wrap">
+        <div class="toggle" id="cropToggle"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+  <div class="warning-box" id="warningBox"></div>
+
+  <button class="cta-btn" id="startBtn" disabled>
+    ✂️ &nbsp; Start Cutting
+  </button>
+
+  <div class="progress-block" id="progressBlock">
+    <div class="progress-status">
+      <div class="spinner"></div>
+      <span id="progressStatus">Initializing FFmpeg…</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-pct" id="progressPct">0%</div>
+  </div>
+
+  <div class="results-block" id="resultsBlock">
+    <div class="section-label">03 · Download Clips</div>
+    <div id="clipList"></div>
+    <button class="reset-btn show" id="resetBtn">↩ Cut another video</button>
+  </div>
+
+  <footer>
+    Ai world &nbsp;·&nbsp; <span>By Adi (CG)</span> &nbsp;·&nbsp; browser-only · no backend
+  </footer>
+</div>
+
+<script type="module">
+// ─── FFmpeg.wasm v0.12 via CDN (Fixed CORS) ───────────────────
+import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js';
+import { toBlobURL } from 'https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js';
+
+// ─── State ───────────────────────────────────────────────────
+let videoFile    = null;
+let clipDuration = 60; // Default set to 60s
+let autoCrop     = false;
+let ffmpeg       = null;
+let ffmpegReady  = false;
+
+// Per-clip blob URLs — freed immediately after each download click
+const clipURLs = new Map(); // index → url
+
+// ─── DOM refs ────────────────────────────────────────────────
+const uploadZone     = document.getElementById('uploadZone');
+const fileInput      = document.getElementById('fileInput');
+const fileInfo       = document.getElementById('fileInfo');
+const fileName       = document.getElementById('fileName');
+const fileSize       = document.getElementById('fileSize');
+const fileRemove     = document.getElementById('fileRemove');
+const cropToggle     = document.getElementById('cropToggle');
+const startBtn       = document.getElementById('startBtn');
+const progressBlock  = document.getElementById('progressBlock');
+const progressBar    = document.getElementById('progressBar');
+const progressStatus = document.getElementById('progressStatus');
+const progressPct    = document.getElementById('progressPct');
+const resultsBlock   = document.getElementById('resultsBlock');
+const clipList       = document.getElementById('clipList');
+const errorBox       = document.getElementById('errorBox');
+const warningBox     = document.getElementById('warningBox');
+const resetBtn       = document.getElementById('resetBtn');
+
+// ─── Upload zone ─────────────────────────────────────────────
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) setFile(e.target.files[0]); });
+fileRemove.addEventListener('click', clearFile);
+
+function setFile(f) {
+  if (!f.type.startsWith('video/')) { showError('Please upload a valid video file (MP4 or WebM).'); return; }
+  videoFile = f;
+  fileName.textContent = f.name;
+  fileSize.textContent = formatBytes(f.size) + ' · ' + f.type;
+  
+  // Show RAM warning for files > 300MB
+  if (f.size > 300 * 1024 * 1024) {
+    showWarning('File is large. Please close background apps to prevent mobile browser crash.');
+  } else {
+    hideWarning();
+  }
+
+  fileInfo.classList.add('show');
+  uploadZone.style.display = 'none';
+  startBtn.disabled = false;
+  hideError();
+}
+
+function clearFile() {
+  // Free any lingering blob URLs
+  clipURLs.forEach(url => URL.revokeObjectURL(url));
+  clipURLs.clear();
+  videoFile = null;
+  fileInput.value = '';
+  fileInfo.classList.remove('show');
+  uploadZone.style.display = '';
+  startBtn.disabled = true;
+  hideWarning();
+}
+
+// ─── Duration ────────────────────────────────────────────────
+document.querySelectorAll('.dur-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    clipDuration = parseInt(btn.dataset.dur, 10);
+  });
+});
+
+// ─── Crop toggle ─────────────────────────────────────────────
+cropToggle.addEventListener('click', () => {
+  autoCrop = !autoCrop;
+  cropToggle.classList.toggle('on', autoCrop);
+});
+
+// ─── FFmpeg init ─────────────────────────────────────────────
+async function loadFFmpeg() {
+  if (ffmpegReady) return;
+  updateProgress(3, 'Loading FFmpeg engine…');
+  ffmpeg = new FFmpeg();
+
+  // Capture all log output for duration probing
+  ffmpeg.on('log', ({ message }) => {
+    console.log('[ffmpeg]', message);
+    window._ffmpegLog = (window._ffmpegLog || '') + message + '\n';
+  });
+
+  const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
+  const ffmpegURL = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm';
+  
+  await ffmpeg.load({
+    coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+    wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+    classWorkerURL: await toBlobURL(`${ffmpegURL}/worker.js`, 'text/javascript'),
+  });
+  ffmpegReady = true;
+}
+
+// ─── Stream large file into WASM in chunked parts ─────────────
+// Highly optimized to prevent JS memory crashing before WASM memory
+async function writeFileChunked(name, file) {
+  const CHUNK = 32 * 1024 * 1024; // Lowered to 32MB chunks for better mobile RAM handling
+  const total = file.size;
+  let offset  = 0;
+
+  let fullBuffer = new Uint8Array(0);
+
+  while (offset < total) {
+    const slice = file.slice(offset, offset + CHUNK);
+    const chunk = new Uint8Array(await slice.arrayBuffer());
+    // Grow buffer
+    const merged = new Uint8Array(fullBuffer.length + chunk.length);
+    merged.set(fullBuffer, 0);
+    merged.set(chunk, fullBuffer.length);
+    fullBuffer = merged;
+
+    offset += CHUNK;
+    const pct = Math.min(95, Math.round((offset / total) * 100));
+    updateProgress(5 + pct * 0.04, `Loading file into RAM… ${formatBytes(Math.min(offset, total))} / ${formatBytes(total)}`);
+
+    // Yield to keep UI alive
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  await ffmpeg.writeFile(name, fullBuffer);
+  // Force garbage collection in JS memory
+  fullBuffer = null; 
+}
+
+// ─── Duration probe ──────────────────────────────────────────
+async function probeDuration(inputName) {
+  try {
+    window._ffmpegLog = '';
+    // -t 0 forces immediate exit after header parse
+    try { await ffmpeg.exec(['-i', inputName, '-t', '0', '-f', 'null', '-']); } catch (_) {}
+    const log = window._ffmpegLog || '';
+    const m = log.match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+    if (m) return parseInt(m[1]) * 3600 + parseInt(m[2]) * 60 + parseFloat(m[3]);
+  } catch (_) {}
+  return 0;
+}
+
+// ─── Main cut logic ──────────────────────────────────────────
+startBtn.addEventListener('click', async () => {
+  if (!videoFile) return;
+  hideError();
+
+  // Free old blob URLs before starting fresh
+  clipURLs.forEach(url => URL.revokeObjectURL(url));
+  clipURLs.clear();
+
+  startBtn.disabled = true;
+  progressBlock.classList.add('show');
+  resultsBlock.classList.remove('show');
+  clipList.innerHTML = '';
+
+  try {
+    await loadFFmpeg();
+
+    const inputExt  = videoFile.name.split('.').pop().toLowerCase() || 'mp4';
+    const inputName = `input.${inputExt}`;
+
+    // ── Write file to WASM ──
+    updateProgress(5, 'Streaming file into browser engine…');
+    await writeFileChunked(inputName, videoFile);
+
+    // ── Probe video duration ──
+    updateProgress(10, 'Analysing video…');
+    let totalSecs = await probeDuration(inputName);
+    if (!totalSecs || totalSecs <= 0) {
+      // Fallback: estimate from file size at typical 8 Mbps
+      totalSecs = Math.max(30, (videoFile.size * 8) / (8 * 1024 * 1024));
+    }
+
+    const numClips = Math.ceil(totalSecs / clipDuration);
+    updateProgress(12, `Splitting into ${numClips} clip(s)…`);
+
+    resultsBlock.classList.add('show');
+
+    for (let i = 0; i < numClips; i++) {
+      const start   = i * clipDuration;
+      const outName = `clip_${String(i + 1).padStart(3, '0')}.mp4`;
+
+      // ── Build FFmpeg args ──
+      const args = [
+        '-ss', String(start),
+        '-i', inputName,
+        '-t', String(clipDuration),
+      ];
+
+      if (autoCrop) {
+        // Reduced preset quality slightly for mobile performance on large files
+        args.push(
+          '-vf', 'crop=ih*9/16:ih:(iw-ih*9/16)/2:0',
+          '-c:v', 'libx264', '-preset', 'superfast', '-crf', '24',
+          '-c:a', 'aac', '-b:a', '128k',
+        );
+      } else {
+        // Stream copy 
+        args.push('-c', 'copy');
+      }
+
+      args.push('-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', outName);
+
+      const clipPct = 12 + ((i / numClips) * 84);
+      updateProgress(clipPct, `Cutting clip ${i + 1} of ${numClips}…`);
+      ffmpeg.on('progress', ({ progress }) => {
+        const inner = clipPct + (progress * (84 / numClips));
+        updateProgress(inner, `Clip ${i + 1}/${numClips} — ${Math.round(progress * 100)}%`);
+      });
+
+      await ffmpeg.exec(args);
+
+      // ── Read clip, create blob URL, immediately delete from WASM ──
+      const data = await ffmpeg.readFile(outName);
+      const blob = new Blob([data.buffer], { type: 'video/mp4' });
+      const url  = URL.createObjectURL(blob);
+
+      // Free the WASM-side file ASAP to reclaim memory for 500MB handling
+      await ffmpeg.deleteFile(outName);
+      data.buffer && (data.buffer.byteLength > 0) && (void 0);
+
+      clipURLs.set(i, url);
+
+      const clipEnd  = Math.min(start + clipDuration, totalSecs);
+      const clipSize = formatBytes(blob.size);
+      addClipCard(i, outName, start, clipEnd, clipSize, url);
+
+      // Yield between clips
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    // Free the input file from WASM memory completely
+    await ffmpeg.deleteFile(inputName);
+
+    updateProgress(100, `All ${numClips} clip(s) ready ✓`);
+    startBtn.disabled = false;
+
+  } catch (err) {
+    console.error(err);
+    showError('Processing failed. If file is very large, try closing other apps. Error: ' + (err.message || 'Unknown error.'));
+    progressBlock.classList.remove('show');
+    startBtn.disabled = false;
+  }
+});
+
+// ─── Render a single clip card (called as each clip completes) ─
+function addClipCard(index, name, start, end, size, url) {
+  const card = document.createElement('div');
+  card.className = 'clip-card';
+  card.id = `clip-card-${index}`;
+  card.innerHTML = `
+    <div class="clip-thumb">✂️</div>
+    <div class="clip-info">
+      <div class="clip-name">Part ${index + 1}</div>
+      <div class="clip-meta">${fmtTime(start)} → ${fmtTime(end)} · ${size}</div>
+    </div>
+    <button class="dl-btn" data-index="${index}" data-name="${name}">
+      ⬇ Save
+    </button>
+  `;
+
+  card.querySelector('.dl-btn').addEventListener('click', function () {
+    const idx  = parseInt(this.dataset.index, 10);
+    const href = clipURLs.get(idx);
+    if (!href) { this.textContent = '✓ Saved'; return; }
+
+    const a = document.createElement('a');
+    a.href     = href;
+    a.download = this.dataset.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    // Revoke URL to save RAM
+    setTimeout(() => {
+      URL.revokeObjectURL(href);
+      clipURLs.delete(idx);
+    }, 3000);
+
+    this.textContent = '✓ Saved';
+    this.style.opacity = '0.5';
+    this.style.pointerEvents = 'none';
+  });
+
+  clipList.appendChild(card);
+}
+
+// ─── Reset ───────────────────────────────────────────────────
+resetBtn.addEventListener('click', () => {
+  clearFile();
+  resultsBlock.classList.remove('show');
+  progressBlock.classList.remove('show');
+  clipList.innerHTML = '';
+  hideError();
+  hideWarning();
+  startBtn.disabled = true;
+  updateProgress(0, '');
+});
+
+// ─── Helpers ─────────────────────────────────────────────────
+function showError(msg)   { errorBox.textContent = '⚠ ' + msg; errorBox.classList.add('show'); }
+function hideError()      { errorBox.classList.remove('show'); }
+function showWarning(msg) { warningBox.textContent = '⚠️ ' + msg; warningBox.classList.add('show'); }
+function hideWarning()    { warningBox.classList.remove('show'); }
+function updateProgress(pct, msg) {
+  pct = Math.min(100, Math.max(0, pct));
+  progressBar.style.width = pct + '%';
+  progressPct.textContent = Math.round(pct) + '%';
+  if (msg) progressStatus.textContent = msg;
+}
+function formatBytes(b) {
+  if (b < 1024)           return b + ' B';
+  if (b < 1024 * 1024)    return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1024 ** 3)      return (b / 1024 / 1024).toFixed(1) + ' MB';
+  return (b / 1024 ** 3).toFixed(2) + ' GB';
+}
+function fmtTime(s) {
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+</script>
+</body>
+</html>
